@@ -13,9 +13,14 @@ ZSH_THEME=""
 plugins=( git
           zsh-syntax-highlighting
           zsh-autosuggestions
+          kube-ps1
         )
 
 source $ZSH/oh-my-zsh.sh
+
+# kube-ps1: only show the k8s segment when a context is set (toggle: kubeon/kubeoff)
+KUBE_PS1_HIDE_IF_NOCONTEXT=true
+KUBE_PS1_SYMBOL_ENABLE=true
 
 export LIBRARY_PATH=:/usr/local/opt/openssl/lib/
 
@@ -24,8 +29,27 @@ export EDITOR="$VISUAL"
 
 ## Load Git for prompt 
 autoload -Uz vcs_info
+
+# Fish-style abbreviated PWD: ~/p/d/project
+prompt_pwd_short() {
+    local cur="${PWD/#$HOME/~}"
+    local -a parts=(${(s:/:)cur})
+    (( ${#parts} <= 1 )) && { print -r -- "$cur"; return }
+    local out="" seg i
+    [[ "$cur" == /* ]] && out="/"
+    for (( i = 1; i < ${#parts}; i++ )); do
+        seg="${parts[i]}"
+        if [[ "$seg" == "~" ]]; then out+="~/"
+        elif [[ "$seg" == .* ]]; then out+="${seg[1,2]}/"
+        else out+="${seg[1,1]}/"; fi
+    done
+    out+="${parts[-1]}"
+    print -r -- "$out"
+}
+
 precmd() {
     vcs_info
+    pwd_short="$(prompt_pwd_short)"
     # taken from https://jnrowe.github.io/articles/tips/Zsh_and_the_vcs.html
     if [[ -z "${vcs_info_msg_0_}" ]]; then
         dir_status="%F{2} %f"
@@ -62,7 +86,8 @@ precmd() {
 zstyle ':vcs_info:git:*' formats '%b '
 
 setopt PROMPT_SUBST
-PROMPT='${hostname_display}%F{cyan}%~%F{green}${vcs_info_msg_0_}%f${dir_status}${config_dir_status}> '
+PROMPT='%(?..%F{red}x %f)${hostname_display}%F{cyan}${pwd_short}%f %F{green}${vcs_info_msg_0_}%f${dir_status}${config_dir_status}> '
+RPROMPT='$(kube_ps1)'
 # Ensure PROMPT_SUBST stays enabled
 setopt PROMPT_SUBST
 
@@ -128,6 +153,9 @@ if [ -f '/Users/bjar/google-cloud-sdk/path.zsh.inc' ]; then . '/Users/bjar/googl
 if [ -f '/Users/bjar/google-cloud-sdk/completion.zsh.inc' ]; then . '/Users/bjar/google-cloud-sdk/completion.zsh.inc'; fi
 export PATH="$HOME/.local/bin:$PATH"
 
+# ── krew (kubectl plugin manager) — adds kubectl stern etc. ──────────────────
+export PATH="${KREW_ROOT:-$HOME/.krew}/bin:$PATH"
+
 # ── fzf shell integration (Ctrl-R history, Ctrl-T files, Alt-C dirs) ─────────
 command -v fzf >/dev/null && source <(fzf --zsh)
 
@@ -142,17 +170,6 @@ wt() {
         | awk '{print $1}')
   [[ -z "$sel" ]] && return 130
   cd "$sel"
-}
-
-# Same, but exec nvim in the chosen worktree (closing nvim closes the pane).
-nwt() {
-  command -v fzf >/dev/null || { echo "nwt: fzf not installed (brew install fzf)" >&2; return 1; }
-  git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "nwt: not in a git repo" >&2; return 1; }
-  local sel
-  sel=$(git worktree list | fzf --prompt='worktree> ' --height=40% --reverse \
-        | awk '{print $1}')
-  [[ -z "$sel" ]] && return 130
-  cd "$sel" && exec nvim
 }
 
 # Create a new worktree branched from origin/main as a sibling dir, then cd in.
@@ -191,3 +208,4 @@ alias ccc='claude --continue'
 alias ccr='claude --resume'
 alias ccp='claude -p'
 alias ccw='claude --worktree'        # creates a worktree, runs claude in current pane
+alias nwt='agent --worktree'

@@ -5,4 +5,7 @@ alias cfgcm='config commit -S -m $1'
 
 alias cdg='claude --dangerously-skip-permissions'
 
+alias ask='agent --mode ask'
+alias plan='agent --mode plan'
+
 
