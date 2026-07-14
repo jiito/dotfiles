@@ -1,9 +1,5 @@
 alpha-blending = native 
-background-opacity = 0.8
-
-notify-on-command-finish = always 
-notify-on-command-finish-action = notify
-notify-on-command-finish-after = 100s
+background-opacity = 0.95
 
 macos-icon = glass 
 auto-update-channel = tip
