@@ -175,14 +175,15 @@ wt() {
 # Create a new worktree branched from origin/main as a sibling dir, then cd in.
 wtnew() {
   local branch="${1:?usage: wtnew <branch-name>}"
-  local root parent path base
+  # Note: never name a local `path` in zsh — it's tied to $PATH.
+  local root parent dest base
   root=$(git rev-parse --show-toplevel) || return 1
   parent=$(dirname "$root")
-  path="$parent/$(basename "$root")-$branch"
-  base=$(git rev-parse --verify --quiet origin/main || git rev-parse --verify --quiet origin/master || echo HEAD)
+  dest="$parent/$(basename "$root")-$branch"
   git fetch origin --quiet
-  git worktree add -b "$branch" "$path" "$base" || return 1
-  cd "$path"
+  base=$(git rev-parse --verify --quiet origin/main || git rev-parse --verify --quiet origin/master || echo HEAD)
+  git worktree add -b "$branch" "$dest" "$base" || return 1
+  cd "$dest"
 }
 
 # Remove worktrees whose branch is fully merged into origin/main; prune the rest.
@@ -200,6 +201,37 @@ wt-prune() {
         fi
       done
   git worktree prune
+}
+
+# Multi-repo workspace: one dir holding a worktree per repo, all on the same branch.
+#   ws <branch> <repo>...   create ~/ws/<branch> with worktrees of ~/git/<repo>, then cd in
+#   ws                      pick an existing workspace with fzf and cd in
+# Cleanup: worktrees stay registered in their source repos, so wt-prune there handles them.
+ws() {
+  if (( $# == 0 )); then
+    command -v fzf >/dev/null || { echo "ws: fzf not installed (brew install fzf)" >&2; return 1; }
+    local sel
+    sel=$(ls -d ~/ws/*/ 2>/dev/null | fzf --prompt='workspace> ' --height=40% --reverse \
+          --preview 'ls {}')
+    [[ -z "$sel" ]] && return 130
+    cd "$sel"
+    return
+  fi
+  (( $# >= 2 )) || { echo "usage: ws <branch> <repo>..." >&2; return 1; }
+  local branch=$1; shift
+  local dir=~/ws/${branch//\//-} repo src base
+  mkdir -p "$dir"
+  for repo in "$@"; do
+    src=~/git/$repo
+    [[ -d $src ]] || { echo "ws: no repo at $src" >&2; return 1; }
+    git -C "$src" fetch origin --quiet
+    base=$(git -C "$src" symbolic-ref --quiet --short refs/remotes/origin/HEAD \
+        || git -C "$src" rev-parse --verify --quiet origin/main \
+        || git -C "$src" rev-parse --verify --quiet origin/master) \
+      || { echo "ws: can't find default branch for $repo" >&2; return 1; }
+    git -C "$src" worktree add -b "$branch" "$dir/$repo" "$base" || return 1
+  done
+  cd "$dir"
 }
 
 # Claude Code short aliases.
