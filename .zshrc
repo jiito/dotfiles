@@ -220,19 +220,35 @@ ws() {
   (( $# >= 2 )) || { echo "usage: ws <branch> <repo>..." >&2; return 1; }
   local branch=$1; shift
   local dir=~/ws/${branch//\//-} repo src base
+  # Validate every repo before touching anything, so a typo doesn't leave a half-built workspace.
+  for repo in "$@"; do
+    [[ -e ~/git/$repo/.git ]] || { echo "ws: no git repo at ~/git/$repo" >&2; return 1; }
+  done
   mkdir -p "$dir"
+  # Re-runnable: skips repos already in the workspace, reuses the branch if it exists.
   for repo in "$@"; do
     src=~/git/$repo
-    [[ -d $src ]] || { echo "ws: no repo at $src" >&2; return 1; }
-    git -C "$src" fetch origin --quiet
-    base=$(git -C "$src" symbolic-ref --quiet --short refs/remotes/origin/HEAD \
-        || git -C "$src" rev-parse --verify --quiet origin/main \
-        || git -C "$src" rev-parse --verify --quiet origin/master) \
-      || { echo "ws: can't find default branch for $repo" >&2; return 1; }
-    git -C "$src" worktree add -b "$branch" "$dir/$repo" "$base" || return 1
+    if [[ -e $dir/$repo ]]; then
+      echo "ws: $repo already in workspace"
+    elif git -C "$src" show-ref --verify --quiet "refs/heads/$branch"; then
+      git -C "$src" worktree add --quiet "$dir/$repo" "$branch" || return 1
+      echo "ws: $repo -> existing $branch"
+    else
+      git -C "$src" fetch origin --quiet
+      base=$(git -C "$src" symbolic-ref --quiet --short refs/remotes/origin/HEAD \
+          || git -C "$src" rev-parse --verify --quiet origin/main \
+          || git -C "$src" rev-parse --verify --quiet origin/master) \
+        || { echo "ws: can't find default branch for $repo" >&2; return 1; }
+      # --no-track: with push.default=upstream, tracking origin/main would make `git push` hit main.
+      git -C "$src" worktree add --quiet --no-track -b "$branch" "$dir/$repo" "$base" || return 1
+      echo "ws: $repo -> new $branch from $base"
+    fi
   done
   cd "$dir"
 }
+# Tab-complete repo names (anything under ~/git with a .git) after the branch argument.
+_ws() { (( CURRENT > 2 )) && { local -a repos=(~/git/*/.git(N:h:t)); compadd -a repos; } }
+compdef _ws ws
 
 # Claude Code short aliases.
 alias cc='claude'
