@@ -3,6 +3,7 @@
 
 export PATH=$HOME/bin:$PATH
 export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
+export PATH="/Users/bjar/.cargo/bin:$PATH"
 
 # Path to your oh-my-zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
@@ -145,12 +146,6 @@ alias reload='source ~/.zshrc'
 # CRITICAL: Ensure prompt substitution is enabled (must be at end of file)
 setopt PROMPT_SUBST
 
-
-# The next line updates PATH for the Google Cloud SDK.
-if [ -f '/Users/bjar/google-cloud-sdk/path.zsh.inc' ]; then . '/Users/bjar/google-cloud-sdk/path.zsh.inc'; fi
-
-# The next line enables shell command completion for gcloud.
-if [ -f '/Users/bjar/google-cloud-sdk/completion.zsh.inc' ]; then . '/Users/bjar/google-cloud-sdk/completion.zsh.inc'; fi
 export PATH="$HOME/.local/bin:$PATH"
 
 # ── krew (kubectl plugin manager) — adds kubectl stern etc. ──────────────────
@@ -257,3 +252,10 @@ alias ccr='claude --resume'
 alias ccp='claude -p'
 alias ccw='claude --worktree'        # creates a worktree, runs claude in current pane
 alias nwt='agent --worktree'
+
+
+# The next line updates PATH for the Google Cloud SDK.
+if [ -f '/Users/bjar/Downloads/google-cloud-sdk/path.zsh.inc' ]; then . '/Users/bjar/Downloads/google-cloud-sdk/path.zsh.inc'; fi
+
+# The next line enables shell command completion for gcloud.
+if [ -f '/Users/bjar/Downloads/google-cloud-sdk/completion.zsh.inc' ]; then . '/Users/bjar/Downloads/google-cloud-sdk/completion.zsh.inc'; fi
