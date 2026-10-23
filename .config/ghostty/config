@@ -3,3 +3,10 @@ background-opacity = 0.95
 
 macos-icon = glass 
 auto-update-channel = tip
+
+
+macos-titlebar-style = tabs
+# bells (e.g. agent finished): system sound, bell in tab title
+bell-features = system,title
+# agents are tracked in the tmux status bar instead; macOS notifications just piled up
+desktop-notifications = false
