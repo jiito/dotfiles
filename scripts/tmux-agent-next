@@ -1,0 +1,8 @@
+#!/bin/sh
+# Jump to the next pane whose @agent_state is waiting (by ~/.claude/hooks/notify.sh), cycling across sessions.
+cur=$(tmux display -p '#{pane_id}')
+panes=$(tmux list-panes -a -F '#{?#{==:#{@agent_state},waiting},#{pane_id},}' | grep .)
+[ -z "$panes" ] && { tmux display-message "No agents waiting"; exit 0; }
+# first marked pane after the current one, wrapping around
+next=$(printf '%s\n' "$panes" | awk -v cur="$cur" 'f && !n {n=$0} $0==cur {f=1} NR==1 {first=$0} END {print (n ? n : first)}')
+tmux switch-client -t "$next" \; select-window -t "$next" \; select-pane -t "$next"
