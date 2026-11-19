@@ -1,0 +1,110 @@
+# wt-clean [-y] [repo...]
+# Remove finished worktrees across ~/git repos (all repos if none given).
+# Finished = no changes, no untracked files, and either the default branch
+# already has HEAD, or HEAD belongs to a merged/closed PR. Dry run unless -y.
+# Also prunes entries whose folder is gone, deletes the local branch, and
+# removes empty ~/ws workspaces.
+
+# _wt_pr <dir> <branch> <head> <prs>: print "STATE #N" for the PR that HEAD
+# belongs to, or nothing. Run from inside the main repo.
+#   <prs> = lines of "headRefName state headRefOid number" (all authors).
+# _wt_in_pr <n> <head>: print PR #n's state if HEAD is one of its commits.
+_wt_in_pr() {
+  local line
+  line=$(gh pr view $1 --json state,commits -q '"\(.state) " + ([.commits[].oid]|join(" "))' 2>/dev/null </dev/null)
+  [[ " $line " == *" $2 "* ]] && echo ${line%% *}
+}
+
+_wt_pr() {
+  local dir=$1 br=$2 head=$3 prs=$4 n s line up local_only
+
+  # 1. PR review worktrees (prreview makes <repo>-pr-<n>, detached).
+  if [[ $dir =~ '-pr-([0-9]+)$' || $br =~ '^pr-([0-9]+)$' ]]; then
+    n=$match[1]
+    s=$(_wt_in_pr $n $head) && { echo "$s #$n"; return; }
+  fi
+
+  # 2. Branch name, or the branch it tracks. Trust the match only if HEAD is
+  #    one of the PR's commits or nothing is unpushed (a reused name could hide
+  #    new work); otherwise report UNPUSHED so it's kept.
+  up=$(git -C $dir rev-parse -q --abbrev-ref "$br@{u}" 2>/dev/null); up=${up#*/}
+  local_only=$(git -C $dir rev-list --count HEAD --not --remotes)
+  for b in $br $up; do
+    [[ -n $b ]] || continue
+    line=$(print -r -- $prs | awk -v b="$b" '$1==b{print; exit}')
+    [[ -n $line ]] || continue
+    local -a f=(${=line})
+    if [[ $f[3] == $head ]] || (( local_only == 0 )); then echo "$f[2] #$f[4]"
+    elif s=$(_wt_in_pr $f[4] $head); then echo "$s #$f[4]"
+    else echo "UNPUSHED #$f[4] ($f[2], $local_only unpushed commits)"; fi
+    return
+  done
+
+  # 3. Ask GitHub which PR contains HEAD (Cursor ben/<hash> branches, detached).
+  #    The commits API skips merged PRs whose commits aren't on main (squash
+  #    merges), so fall back to search, paced for its 30-calls-a-minute limit.
+  #    Search only matches a short SHA, not the full 40 characters.
+  line=$(gh api "repos/{owner}/{repo}/commits/$head/pulls" 2>/dev/null </dev/null \
+    -q '.[0]|select(.)|"\(if .merged_at then "MERGED" else (.state|ascii_upcase) end) #\(.number)"')
+  if [[ -z $line ]]; then
+    sleep 2
+    line=$(gh pr list --state all --search ${head[1,9]} --json number,state -q '.[0]|select(.)|"\(.state) #\(.number)"' 2>/dev/null </dev/null)
+  fi
+  [[ -n $line ]] && echo $line
+}
+
+wt-clean() {
+  local apply=0
+  [[ $1 == -y ]] && { apply=1; shift; }
+  local -a repos
+  if (( $# )); then repos=(${@/#/$HOME/git/}); else repos=(~/git/*/.git(N/:h)); fi
+
+  local repo main def prs dir ref br head pr why
+  for repo in $repos; do
+    main=$(git -C $repo worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')
+    [[ $main == $repo ]] || continue   # linked worktrees are handled via their main repo
+    def=$(git -C $repo symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/main)
+    prs=$(cd $repo && gh pr list --state all --limit 1000 \
+          --json headRefName,state,headRefOid,number \
+          -q '.[]|"\(.headRefName) \(.state) \(.headRefOid) \(.number)"' 2>/dev/null)
+
+    git -C $repo worktree list --porcelain | awk '
+      /^worktree /{d=substr($0,10)} /^HEAD /{h=$2} /^branch /{b=$2}
+      /^$/{print d"|"b"|"h; d=b=h=""}' |
+    while IFS='|' read -r dir ref head; do
+      [[ $dir == $main ]] && continue
+      br=${ref#refs/heads/}
+      if [[ ! -d $dir ]]; then
+        echo "prune   $dir (folder gone)"; (( apply )) && git -C $repo worktree prune
+        continue
+      fi
+
+      pr="" why=""
+      if [[ -n $(git -C $dir status --porcelain 2>/dev/null) ]]; then
+        why="has changes/untracked files"
+      elif git -C $repo merge-base --is-ancestor $head $def 2>/dev/null; then
+        pr="in $def"
+      else
+        pr=$(cd $repo && _wt_pr $dir "$br" $head "$prs")
+        case $pr in
+          (MERGED*|CLOSED*) ;;
+          (OPEN*) why="PR ${pr#* } open" ;;
+          (UNPUSHED*) why="PR ${pr#* }" ;;
+          (*) why="no PR, $(git -C $dir rev-list --count HEAD --not --remotes) local-only commits" ;;
+        esac
+      fi
+
+      if [[ -n $why ]]; then
+        printf 'keep    %s  [%s]\n' $dir $why
+      else
+        printf 'remove  %s  (%s, %s)\n' $dir ${br:-detached} $pr
+        if (( apply )); then
+          git -C $repo worktree remove $dir \
+            && [[ -n $br ]] && git -C $repo branch -D $br >/dev/null 2>&1
+        fi
+      fi
+    done
+  done
+  (( apply )) && rmdir ~/ws/*(N/^F) 2>/dev/null
+  (( apply )) || echo "\nDry run. Re-run with -y to apply."
+}

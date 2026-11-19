@@ -181,21 +181,12 @@ wtnew() {
   cd "$dest"
 }
 
-# Remove worktrees whose branch is fully merged into origin/main; prune the rest.
+# wt-clean (in ~/.zshfn) for just the current repo. Pass -y to apply.
 wt-prune() {
-  git rev-parse --show-toplevel >/dev/null 2>&1 || { echo "wt-prune: not in a git repo" >&2; return 1; }
-  git fetch origin --quiet
-  git worktree list --porcelain | awk '/^worktree /{wt=$2} /^branch /{print wt, $2}' \
-    | while read -r dir ref; do
-        local branch=${ref#refs/heads/}
-        [[ "$branch" == "main" || "$branch" == "master" ]] && continue
-        if git merge-base --is-ancestor "$ref" origin/main 2>/dev/null \
-        || git merge-base --is-ancestor "$ref" origin/master 2>/dev/null; then
-          echo "removing $dir ($branch, merged)"
-          git worktree remove "$dir" && git branch -D "$branch"
-        fi
-      done
-  git worktree prune
+  local main
+  main=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{print substr($0,10); exit}')
+  [[ -n $main ]] || { echo "wt-prune: not in a git repo" >&2; return 1; }
+  wt-clean "$@" "$(basename "$main")"
 }
 
 # Multi-repo workspace: one dir holding a worktree per repo, all on the same branch.
