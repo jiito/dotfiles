@@ -399,15 +399,17 @@ Expands to:
 │   │   ├── lazy.lua           # LazyVim setup + enabled extras
 │   │   ├── keymaps.lua        # custom keymaps (incl. leap fork workaround)
 │   │   ├── options.lua, autocmds.lua  # LazyVim defaults
+│   │   ├── prreview.lua       # PR inbox picker + prreview agent chat beside Octo
 │   │   └── worktree.lua       # snacks-picker worktree switcher logic
 │   └── plugins/
 │       ├── claudecode.lua     # coder/claudecode.nvim (Claude in nvim)
 │       ├── diffview.lua       # sindrets/diffview.nvim (PR-style diffs)
 │       ├── lualine.lua        # statusline override: worktree dir
+│       ├── prreview.lua       # <leader>gR PR inbox, <leader>ap chat for current Octo PR
 │       └── worktree.lua       # <leader>gw* keybindings
 ```
 
-LazyVim extras enabled in `lua/config/lazy.lua`: `editor.leap`. Add more with `:LazyExtras`.
+LazyVim extras enabled in `lua/config/lazy.lua`: `editor.leap`, `util.octo`. Add more with `:LazyExtras`.
 
 ### Leap workaround (codeberg fork bug)
 

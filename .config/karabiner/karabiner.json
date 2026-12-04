@@ -4,21 +4,9 @@
       "complex_modifications": {
         "rules": [
           {
-            "description": "Use Control-J/K as Down/Up in Chrome text inputs",
+            "description": "Use Control-J/K as Down/Up in every app",
             "manipulators": [
               {
-                "conditions": [
-                  {
-                    "bundle_identifiers": [
-                      "^com\\.google\\.Chrome.*$"
-                    ],
-                    "type": "frontmost_application_if"
-                  },
-                  {
-                    "expression": "accessibility.focused_ui_element.role_string like 'AXText*'",
-                    "type": "expression_if"
-                  }
-                ],
                 "from": {
                   "key_code": "j",
                   "modifiers": {
@@ -38,18 +26,6 @@
                 "type": "basic"
               },
               {
-                "conditions": [
-                  {
-                    "bundle_identifiers": [
-                      "^com\\.google\\.Chrome.*$"
-                    ],
-                    "type": "frontmost_application_if"
-                  },
-                  {
-                    "expression": "accessibility.focused_ui_element.role_string like 'AXText*'",
-                    "type": "expression_if"
-                  }
-                ],
                 "from": {
                   "key_code": "k",
                   "modifiers": {
