@@ -75,19 +75,28 @@ precmd() {
         fi
     fi
 
-    # Show hostname when SSH'd in
-    if [[ -n "$SSH_CONNECTION" ]]; then
-        hostname_display="[%F{yellow}$(hostname)%f] "
-    else
-        hostname_display=""
-    fi
-
 }
+
+# Host tag: shown on every machine except a local Mac shell, so a bare prompt means
+# "my laptop". Shells a Rex server starts on a remote host have no SSH_CONNECTION,
+# so checking only for SSH missed them. CPU and memory never change: computed once.
+host_display=""
+if [[ -n "$SSH_CONNECTION" || "$OSTYPE" != darwin* ]]; then
+    if [[ "$OSTYPE" == darwin* ]]; then
+        _cpus=$(sysctl -n hw.ncpu)
+        _mem_gb=$(( $(sysctl -n hw.memsize) / 1024**3 ))
+    else
+        _cpus=$(nproc)
+        _mem_gb=$(( $(awk '/^MemTotal/ {print $2}' /proc/meminfo) / 1024**2 ))
+    fi
+    host_display="[%F{yellow}%m%f %F{8}${_cpus}c·${_mem_gb}G%f] "
+    unset _cpus _mem_gb
+fi
 
 zstyle ':vcs_info:git:*' formats '%b '
 
 setopt PROMPT_SUBST
-PROMPT='%(?..%F{red}x %f)${hostname_display}%F{cyan}${pwd_short}%f %F{green}${vcs_info_msg_0_}%f${dir_status}${config_dir_status}> '
+PROMPT='%(?..%F{red}x %f)${host_display}%F{cyan}${pwd_short}%f %F{green}${vcs_info_msg_0_}%f${dir_status}${config_dir_status}> '
 RPROMPT='$(kube_ps1)'
 # Ensure PROMPT_SUBST stays enabled
 setopt PROMPT_SUBST
