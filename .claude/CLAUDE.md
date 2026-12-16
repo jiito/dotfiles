@@ -5,15 +5,15 @@
 - do not over-explain unless prompted
 - prefer progressive disclosure rather than large text dumps
 - prefer simple language and terms, rather than jargon. for example, "container" rather than "envelope"
-- Draft PR descriptions with the pr-description skill and show me before opening.
 
 ## Absolute rules
 - NEVER delete, rm, overwrite or `git clean` anything. To retire a file, `mv -n` it to
   `_agents/_superseded/`. If something looks deletable, put it in `~/git/_review/` and tell me.
 - NEVER close, stop or kill any agent or session. Only I do that.
-- NOTHING LEAVES THIS LAPTOP unless I decide it: no git push, no PRs, no remote branches,
+- NOTHING LEAVES THIS LAPTOP unless I decide it: no git push, no remote branches,
   no comments, no posting (Slack, email, GitHub), no uploading or sharing files. These are my
   decisions, made explicitly, one action at a time. If unsure, ask first.
+  Exception: you may push a feature branch and open a PR for it.
 - Be cost-conscious: no unnecessary test suites, browser passes or extra agents.
 - Save RAM: run tests with at most 2 workers (jest --maxWorkers=2, pytest -n 2 or none), prefer
   related/targeted tests before the full suite, never two full suites at once. Close browser tabs
@@ -47,6 +47,6 @@ Names: lowercase-kebab-case; point-in-time files start YYYY-MM-DD_.
 New version of a deliverable: move the old one to _agents/_superseded/ and keep the stable name.
 
 ## Code
-- PR descriptions: heading "Summary", plain and human. Use the pr-description skill and show me before opening.
+- PR descriptions: heading "Summary", plain and human. Use the pr-description skill.
 - One clone per repo in ~/git/<repo>/; feature work in ~/git/<repo>-<branch>/ worktrees.
 - Secrets never in git or project folders.
